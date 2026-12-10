@@ -7,6 +7,10 @@ Parking saves a session's tabs, splits, pane folders and agent resume commands t
 menu. Unparking rebuilds the session and resumes each agent in its pane (for example
 `claude --resume <id>` or `pi --session <id>`).
 
+## Requirements
+
+Written and tested with Rex 1.0.1 (server and CLI, API revision 31) and the Rex 1.0.0 macOS app.
+
 ## Install
 
 Copy `park.lua` next to your `init.lua` (usually `~/.config/rex/`) and add:

@@ -4,6 +4,8 @@
 -- ~/.local/share/rex/parked/<name>.json and then closes the session. Unparking rebuilds the session
 -- and resumes each agent (Claude Code, pi, or anything else Rex keeps a resume record for) in its pane.
 --
+-- Written for Rex 1.0.1 (server and CLI, API revision 31).
+--
 -- Actions (bind them to keys in init.lua, or run them with rex do):
 --   park    rex do park session=NAME [yes=true] [force=true]   (no session: pick in the app)
 --   unpark  rex do unpark name=NAME                            (no name: pick in the app)
