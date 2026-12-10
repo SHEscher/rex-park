@@ -24,6 +24,8 @@ Then run `rex config reload`.
 - `alt+cmd+p`: pick the sessions to park, check the summary, confirm.
 - `alt+cmd+o`: pick a parked session to reopen.
 - The same actions are in the command palette ("Park Sessions…", "Unpark Session…").
+- "List Parked Sessions" and "List Open Sessions" in the palette show view-only lists (Enter closes
+  them).
 
 From the CLI:
 

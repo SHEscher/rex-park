@@ -7,8 +7,8 @@
 -- Actions (bind them to keys in init.lua, or run them with rex do):
 --   park    rex do park session=NAME [yes=true] [force=true]   (no session: pick in the app)
 --   unpark  rex do unpark name=NAME                            (no name: pick in the app)
---   parked  rex do parked --json
---   open_sessions  rex do open_sessions --json
+--   parked         rex do parked --json          (in the app: view-only list)
+--   open_sessions  rex do open_sessions --json   (in the app: view-only list)
 
 local TERM = "com.superlogical.terminal"
 local SHELL_FLAVOR = "com.superlogical.terminal.shell"
@@ -451,6 +451,24 @@ local function unpark_one(name)
   return { session = snap.label, session_id = res.session_id }
 end
 
+-- Picker rows for the parked sessions, newest first.
+local function parked_items()
+  local items = {}
+  for _, p in ipairs(list_parked()) do
+    local sub = plural(p.tabs, "tab") .. " · " .. plural(p.panes, "pane")
+    if p.agents ~= "" then
+      sub = sub .. " · " .. p.agents
+    end
+    table.insert(items, { id = p.name, title = p.label, subtitle = sub, detail = p.parked_at:sub(1, 10), icon = "folder" })
+  end
+  return items
+end
+
+-- True when the action was started from the app (a key or the palette), not with `rex do`.
+local function from_app(ctx)
+  return ctx.client_id ~= nil and ctx.origin ~= "api"
+end
+
 -- Actions -------------------------------------------------------------------------------------------
 
 rex.action({
@@ -547,14 +565,7 @@ rex.action({
   run = function(ctx, args)
     local name = args.name
     if not name then
-      local items = {}
-      for _, p in ipairs(list_parked()) do
-        local sub = plural(p.tabs, "tab") .. " · " .. plural(p.panes, "pane")
-        if p.agents ~= "" then
-          sub = sub .. " · " .. p.agents
-        end
-        table.insert(items, { id = p.name, title = p.label, subtitle = sub, detail = p.parked_at:sub(1, 10), icon = "folder" })
-      end
+      local items = parked_items()
       if #items == 0 then
         fail("No parked sessions.")
       end
@@ -564,26 +575,47 @@ rex.action({
       end
     end
     local res = unpark_one(name)
-    if ctx.client_id and ctx.origin ~= "api" then
+    if from_app(ctx) then
       rex.client.queue("session.select", { session_id = res.session_id })
     end
     return res
   end,
 })
 
+-- The two list actions return data for `rex do ... --json`. The app doesn't show return values, so
+-- from a key or the palette they show the list in a picker instead. The picker is view only: Enter
+-- just closes it, so nothing gets unparked or switched by accident.
+
 rex.action({
   name = "parked",
   title = "List Parked Sessions",
+  description = "Show parked sessions (view only; use Unpark Session… to reopen one).",
   category = "Sessions",
-  run = function()
-    return { parked = list_parked(), dir = home_short(PARK_DIR) }
+  keywords = "archive hibernate saved",
+  run = function(ctx)
+    if not from_app(ctx) then
+      return { parked = list_parked(), dir = home_short(PARK_DIR) }
+    end
+    local items = parked_items()
+    local count = #items
+    if count == 0 then
+      items = { { id = "", title = "No parked sessions", subtitle = home_short(PARK_DIR) .. " is empty", icon = "folder" } }
+    end
+    rex.ui.pick({
+      title = "Parked sessions (" .. count .. "), view only",
+      placeholder = "Filter · Enter closes · reopen with Unpark Session… (⌥⌘O)",
+      confirm = "Close",
+      items = items,
+    })
   end,
 })
 
 rex.action({
   name = "open_sessions",
   title = "List Open Sessions",
+  description = "Show open sessions with their tabs, panes and agents (view only).",
   category = "Sessions",
+  keywords = "agents claude pi overview",
   run = function(ctx)
     local out = {}
     for _, s in ipairs(list_sessions()) do
@@ -597,6 +629,34 @@ rex.action({
       end
       table.insert(out, row)
     end
-    return { sessions = out }
+    if not from_app(ctx) then
+      return { sessions = out }
+    end
+
+    local items = {}
+    for _, row in ipairs(out) do
+      local sub
+      if row.error then
+        sub = "error: " .. row.error
+      else
+        sub = plural(row.tabs, "tab") .. " · " .. plural(row.panes, "pane")
+        if row.agents ~= "" then
+          sub = sub .. " · " .. row.agents .. (row.busy and " (busy)" or " (idle)")
+        end
+      end
+      table.insert(items, {
+        id = row.session_id,
+        title = row.session,
+        subtitle = sub,
+        detail = row.here and "this session" or nil,
+        icon = row.busy and "clock" or "terminal",
+      })
+    end
+    rex.ui.pick({
+      title = "Open sessions (" .. #items .. "), view only",
+      placeholder = "Filter · Enter closes",
+      confirm = "Close",
+      items = items,
+    })
   end,
 })
