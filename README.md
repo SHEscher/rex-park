@@ -44,3 +44,7 @@ rex do open_sessions --json           # list open sessions with their agents
   them anyway.
 - Screen contents are not kept, and floating panes are not saved.
 - After unparking, the saved file is moved to `parked/.archive/` instead of being deleted.
+
+## License
+
+[MIT](LICENSE)
